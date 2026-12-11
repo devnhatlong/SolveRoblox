@@ -17,7 +17,6 @@ _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if _BASE_DIR not in sys.path:
     sys.path.insert(0, _BASE_DIR)
 
-from license_client import LicenseClient
 from paths_cfg import (
     PROXIES_FILE,
     ACC_FILE,
@@ -48,6 +47,26 @@ from join_engine import (
     recycle_failed_into_acc,
 )
 from reg_engine import CustomerRegEngine
+
+
+class _PreviewLicense:
+    """UI-only session while the license client is being repaired."""
+
+    features = "all"
+    max_threads = 50
+    watermark_id = ""
+
+    @staticmethod
+    def can_use(_feature):
+        return True
+
+    @staticmethod
+    def expiry_text():
+        return "Xem giao diện"
+
+    @staticmethod
+    def quota_text():
+        return "Chức năng chạy đã tạm khóa"
 
 
 def _open_text_modal(
@@ -285,6 +304,7 @@ def _open_file_in_notepad(path):
 class CustomerApp:
     def __init__(self, saved_key=None):
         self.cfg = ensure_customer_files()
+        self.preview_mode = os.environ.get("SOLVEROBLOX_LICENSE_MODE") != "1"
         self.root = tk.Tk()
         self.root.title("Roblox Account & JoinGame Suite — by Danhvng | SĐT: 0868036712")
         self.root.geometry("1120x710")
@@ -295,9 +315,14 @@ class CustomerApp:
         self.active_join = None
         self.active_reg = None
 
-        self.lic = LicenseClient(
-            on_revoked_cb=lambda msg: self.ui_queue.put(("revoked", msg))
-        )
+        if self.preview_mode:
+            self.lic = _PreviewLicense()
+        else:
+            from license_client import LicenseClient
+
+            self.lic = LicenseClient(
+                on_revoked_cb=lambda msg: self.ui_queue.put(("revoked", msg))
+            )
         self._style_ui()
 
         self.container = tk.Frame(self.root, bg="#0b1120")
@@ -306,11 +331,14 @@ class CustomerApp:
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.after(100, self._poll_queue)
 
-        self._build_gate_screen()
-        k = saved_key or self.lic.load_saved_key()
-        if k:
-            self.key_var.set(k)
-            self._trigger_activate()
+        if self.preview_mode:
+            self._build_main_screen()
+        else:
+            self._build_gate_screen()
+            k = saved_key or self.lic.load_saved_key()
+            if k:
+                self.key_var.set(k)
+                self._trigger_activate()
 
     def _style_ui(self):
         style = ttk.Style()
@@ -497,18 +525,19 @@ class CustomerApp:
         )
         self.lbl_lic.pack(side=tk.LEFT, padx=(10, 0))
 
-        tk.Button(
-            hdr,
-            text="Đổi Key",
-            command=self._logout_key,
-            bg="#334155",
-            fg="#e2e8f0",
-            relief=tk.FLAT,
-            font=("Segoe UI", 8, "bold"),
-            padx=10,
-            pady=3,
-            cursor="hand2",
-        ).pack(side=tk.RIGHT)
+        if not self.preview_mode:
+            tk.Button(
+                hdr,
+                text="Đổi Key",
+                command=self._logout_key,
+                bg="#334155",
+                fg="#e2e8f0",
+                relief=tk.FLAT,
+                font=("Segoe UI", 8, "bold"),
+                padx=10,
+                pady=3,
+                cursor="hand2",
+            ).pack(side=tk.RIGHT)
 
         tk.Button(
             hdr,
@@ -610,6 +639,8 @@ class CustomerApp:
         self._refresh_proxy_btn()
 
     def _lic_badge_text(self, feat_txt):
+        if self.preview_mode:
+            return "XEM GIAO DIỆN | JoinGame và Reg tạm khóa"
         wm = f"ID: {self.lic.watermark_id}  |  " if self.lic.watermark_id else ""
         return (
             f"[{feat_txt}]  {wm}{self.lic.expiry_text()}  |  "
@@ -1037,6 +1068,8 @@ class CustomerApp:
             cursor="hand2",
         )
         self.btn_j_start.pack(side=tk.RIGHT)
+        if self.preview_mode:
+            self.btn_j_start.config(state=tk.DISABLED)
 
         cols = ("wid", "user", "status", "detail")
         self.j_tree = ttk.Treeview(
@@ -1109,6 +1142,9 @@ class CustomerApp:
         )
 
     def _start_join(self):
+        if self.preview_mode:
+            messagebox.showinfo("Chế độ xem", "JoinGame tạm khóa khi xem giao diện.")
+            return
         if self.active_join or self.active_reg:
             messagebox.showwarning(
                 "Đang chạy",
@@ -1376,6 +1412,8 @@ class CustomerApp:
             cursor="hand2",
         )
         self.btn_r_start.pack(side=tk.RIGHT)
+        if self.preview_mode:
+            self.btn_r_start.config(state=tk.DISABLED)
 
         cols = ("wid", "user", "status", "detail")
         self.r_tree = ttk.Treeview(
@@ -1396,6 +1434,9 @@ class CustomerApp:
         self.r_tree.pack(fill=tk.BOTH, expand=True, pady=(4, 0))
 
     def _start_reg(self):
+        if self.preview_mode:
+            messagebox.showinfo("Chế độ xem", "Reg Account tạm khóa khi xem giao diện.")
+            return
         if self.active_join or self.active_reg:
             messagebox.showwarning(
                 "Đang chạy",
