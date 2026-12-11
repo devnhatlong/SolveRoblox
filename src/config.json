@@ -1,0 +1,18 @@
+{
+  "proxy_country": "ALL",
+  "proxy_api_url": "",
+  "join_place_id": 606431901,
+  "join_job_id": "",
+  "join_threads": 25,
+  "join_max_px": 12,
+  "join_retries": 6,
+  "join_timeout": 15,
+  "auto_recycle_failed": true,
+  "prune_acc": true,
+  "reg_target": 50,
+  "reg_threads": 25,
+  "reg_max_px": 12,
+  "reg_username_prefix": "",
+  "reg_password_mode": "natural",
+  "reg_custom_password": ""
+}
